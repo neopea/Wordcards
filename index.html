@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#f4f6fb">
 <title>C1/C2 Vocab Cards</title>
 <style>
@@ -12,11 +12,17 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
       "Helvetica Neue", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
     overscroll-behavior: none;
-    overflow:hidden;
+    overflow: hidden;
+    position: fixed;
+    inset: 0;
+    width: 100%;
   }
   .app { height: 100vh; height: 100dvh; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; }
 
@@ -55,7 +61,10 @@
     background: var(--surface); border: 1px solid #eef1f8; border-radius: 24px;
     box-shadow: 0 12px 32px rgba(23,32,58,.08), 0 1px 0 rgba(23,32,58,.03);
     overflow: hidden; display: flex; flex-direction: column;
-    touch-action: none; user-select: none; -webkit-user-select: none; will-change: transform;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none; user-select: none;
+    will-change: transform;
   }
   .tint { position: absolute; inset: 0; display: grid; place-items: center;
     font-size: 64px; font-weight: 800; opacity: 0; pointer-events: none; transition: opacity .1s linear; }
@@ -65,7 +74,10 @@
   .card-body {
     flex: 1; min-height: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 10px;
-    padding: 30px 22px 48px; overflow-y: auto; text-align: center;
+    padding: 30px 22px 48px;
+    overflow: hidden;
+    touch-action: none;
+    text-align: center;
   }
   .badge-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
   .badge {
@@ -262,6 +274,7 @@
 <script>
 (function () {
   'use strict';
+  console.log('[vocab-cards] swipe v3 loaded');
 
   /* =========================================================
      CONSTANTS
@@ -273,7 +286,7 @@
   const ATLAS_AUDIO = 'https://0xlei.tech/words/atlas/audio/';
 
   /* =========================================================
-     EMBEDDED FALLBACK SAMPLE (C1/C2, used if vocab.json is absent)
+     EMBEDDED FALLBACK SAMPLE
      ========================================================= */
   const EMBEDDED_SAMPLE = [
     { w:'abandon', pos:'verb', zh:'放棄', def:'To leave someone or something behind permanently.', ex:'They had to abandon the car in the snow.', exZh:'他們不得不把車丟在雪地裡。', cefr:'C1', topic:'daily', uk:'/əˈbændən/', us:'/əˈbændən/' },
@@ -331,7 +344,6 @@
   let currentDeck = null;
   let revealed = false;
   let busy = false;
-  let drag = null;
 
   const cardEl      = $('card');
   const wordEl      = $('wordEl');
@@ -681,62 +693,89 @@
   }
 
   /* =========================================================
-     POINTER / SWIPE
+     SWIPE — touch events for mobile, mouse events for desktop
      ========================================================= */
   function swipeThreshold() {
-  // ~22% of card width, clamped to [45, 90] px → shorter travel on phones
-  return Math.min(90, Math.max(45, cardEl.clientWidth * 0.22));
-}
-
-cardEl.addEventListener('pointerdown', function (e) {
-  if (busy) return;
-  if (e.target.closest && e.target.closest('.speak')) return;
-  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false };
-  cardEl.style.transition = 'none';
-  try { cardEl.setPointerCapture(e.pointerId); } catch (err) {}
-});
-
-cardEl.addEventListener('pointermove', function (e) {
-  if (!drag || e.pointerId !== drag.id) return;
-  const dx = e.clientX - drag.x;
-  const dy = e.clientY - drag.y;
-  drag.dx = dx; drag.dy = dy;
-  if (!drag.moved && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) drag.moved = true;
-  if (!drag.moved || !revealed) return;
-  if (Math.abs(dx) > Math.abs(dy)) {
-    if (e.cancelable) e.preventDefault();
-    cardEl.style.transform = 'translate(' + dx + 'px,' + (dy * 0.1) + 'px) rotate(' + (dx * 0.05) + 'deg)';
-    setTint(dx);
+    return Math.min(90, Math.max(45, cardEl.clientWidth * 0.22));
   }
-});
 
-cardEl.addEventListener('pointerup', function (e) {
-  if (!drag || e.pointerId !== drag.id) return;
-  const d = drag;
-  drag = null;
-  if (!d.moved) {
-    if (!revealed) setRevealed(true);
-    return;
-  }
-  if (!revealed) { resetCardPos(); return; }
-  const t = swipeThreshold();
-  if (d.dx > t) answer(true);
-  else if (d.dx < -t) answer(false);
-  else resetCardPos();
-});
+  let drag = null;
 
-cardEl.addEventListener('pointercancel', function () {
-  if (!drag) return;
-  const d = drag;
-  drag = null;
-  // If the browser cancelled mid-swipe but we'd already crossed the threshold,
-  // honour the swipe instead of snapping back.
-  if (revealed && Math.abs(d.dx) > swipeThreshold()) {
-    answer(d.dx > 0);
-  } else {
-    resetCardPos();
+  function swipeStart(x, y) {
+    if (busy) return;
+    drag = { x: x, y: y, dx: 0, moved: false };
+    cardEl.style.transition = 'none';
   }
-});
+
+  function swipeMove(x, y, e) {
+    if (!drag) return;
+    const dx = x - drag.x;
+    const dy = y - drag.y;
+    drag.dx = dx;
+    if (!drag.moved && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) drag.moved = true;
+    if (!drag.moved || !revealed) return;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      if (e && e.cancelable) e.preventDefault();
+      cardEl.style.transform =
+        'translate(' + dx + 'px,' + (dy * 0.1) + 'px) rotate(' + (dx * 0.05) + 'deg)';
+      setTint(dx);
+    }
+  }
+
+  function swipeEnd() {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (!d.moved) {
+      if (!revealed) setRevealed(true);
+      return;
+    }
+    if (!revealed) { resetCardPos(); return; }
+    const t = swipeThreshold();
+    if (d.dx > t) answer(true);
+    else if (d.dx < -t) answer(false);
+    else resetCardPos();
+  }
+
+  function swipeCancel() {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (revealed && Math.abs(d.dx) > swipeThreshold()) answer(d.dx > 0);
+    else resetCardPos();
+  }
+
+  /* Touch (mobile) */
+  cardEl.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1) return;
+    if (e.target.closest && e.target.closest('.speak')) return;
+    swipeStart(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+
+  cardEl.addEventListener('touchmove', function (e) {
+    if (e.touches.length !== 1) return;
+    swipeMove(e.touches[0].clientX, e.touches[0].clientY, e);
+  }, { passive: false });
+
+  cardEl.addEventListener('touchend', function () { swipeEnd(); });
+  cardEl.addEventListener('touchcancel', function () { swipeCancel(); });
+
+  /* Mouse (desktop) */
+  cardEl.addEventListener('mousedown', function (e) {
+    if (e.button !== 0) return;
+    if (e.target.closest && e.target.closest('.speak')) return;
+    e.preventDefault();
+    swipeStart(e.clientX, e.clientY);
+
+    function onMove(ev) { swipeMove(ev.clientX, ev.clientY, ev); }
+    function onUp() {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      swipeEnd();
+    }
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  });
 
   /* =========================================================
      ADD WORD MODAL
