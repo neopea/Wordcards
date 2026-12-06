@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f6fb">
+<title>C1/C2 Vocab Cards</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --surface: #fff; --text: #17203a; --muted: #7b849e;
+    --line: #e8ebf3; --accent: #4f7cff; --good: #22c07e; --bad: #f2555a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+      "Helvetica Neue", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    overscroll-behavior: none;
+  }
+  .app { height: 100vh; height: 100dvh; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; }
+
+  /* Header */
+  .topbar { padding: 14px 16px 8px; flex: none; }
+  .topbar-row { display: flex; gap: 8px; align-items: center; }
+  .deck-select {
+    flex: 1; appearance: none; -webkit-appearance: none;
+    border: 1px solid var(--line); background-color: var(--surface);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' stroke='%237b849e' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat: no-repeat; background-position: right 12px center;
+    border-radius: 12px; padding: 11px 34px 11px 12px; font: inherit;
+    font-size: 14px; font-weight: 650; color: inherit; cursor: pointer;
+    box-shadow: 0 1px 2px rgba(23,32,58,.04); min-width: 0;
+  }
+  .icon-btn {
+    flex: none; width: 42px; height: 42px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--surface);
+    font-size: 18px; color: var(--muted); cursor: pointer;
+    display: grid; place-items: center; transition: transform .12s, color .2s;
+  }
+  .icon-btn:active { transform: scale(.94); }
+  #addBtn { color: var(--accent); font-weight: 700; }
+
+  .progress { margin-top: 12px; }
+  .progress-track { height: 8px; background: #e6eaf4; border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; width: 0%; border-radius: 99px;
+    background: linear-gradient(90deg, #6f9bff, var(--accent)); transition: width .35s ease; }
+  .progress-meta { display: flex; justify-content: space-between; gap: 12px;
+    margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+
+  /* Card stage */
+  .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px 16px; }
+  .card {
+    position: relative; width: 100%; max-width: 400px; height: 100%; max-height: 580px;
+    background: var(--surface); border: 1px solid #eef1f8; border-radius: 24px;
+    box-shadow: 0 12px 32px rgba(23,32,58,.08), 0 1px 0 rgba(23,32,58,.03);
+    overflow: hidden; display: flex; flex-direction: column;
+    touch-action: pan-y; user-select: none; -webkit-user-select: none; will-change: transform;
+  }
+  .tint { position: absolute; inset: 0; display: grid; place-items: center;
+    font-size: 64px; font-weight: 800; opacity: 0; pointer-events: none; transition: opacity .1s linear; }
+  .tint-good { color: var(--good); background: rgba(34,192,126,.10); }
+  .tint-bad  { color: var(--bad);  background: rgba(242,85,90,.10); }
+
+  .card-body {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px;
+    padding: 30px 22px 48px; overflow-y: auto; text-align: center;
+  }
+  .badge-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .badge {
+    font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 99px; background: #eef3ff; color: var(--accent);
+  }
+  .badge.c2 { background: #f3edff; color: #7c5cff; }
+  .badge.topic { background: #eafaf3; color: #1fa46b; }
+  .pos { font-size: 12px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--muted); }
+  .pos[hidden] { display: none; }
+
+  .word-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .word { margin: 0; font-size: clamp(28px, 9vw, 38px); font-weight: 750;
+    letter-spacing: -.02em; line-height: 1.15; word-break: break-word; }
+  .speak {
+    flex: none; width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid var(--line); background: #f7f9ff; font-size: 16px;
+    cursor: pointer; display: grid; place-items: center; transition: transform .12s, background .2s;
+  }
+  .speak:active { transform: scale(.9); background: #eef3ff; }
+  .ipa { font-size: 14px; color: var(--muted); font-family: "SF Mono", Menlo, Consolas, monospace; }
+  .ipa[hidden] { display: none; }
+
+  .answer { display: none; flex-direction: column; align-items: center; gap: 12px; width: 100%; margin-top: 4px; }
+  .card.revealed .answer { display: flex; animation: fadeUp .28s ease both; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  .zh { font-size: 25px; font-weight: 700; color: #1f2b52; letter-spacing: .02em; }
+  .def { font-size: 15px; line-height: 1.55; color: #4b5673; max-width: 32ch; }
+  .ex { font-size: 14px; line-height: 1.5; color: #8b93a9; font-style: italic;
+    text-align: left; max-width: 34ch; border-left: 3px solid var(--line); padding-left: 12px; }
+  .ex-zh { font-size: 13px; line-height: 1.5; color: #a7b0c7;
+    text-align: left; max-width: 34ch; padding-left: 15px; }
+  .ex[hidden], .ex-zh[hidden] { display: none; }
+
+  .hint { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center;
+    font-size: 12px; font-weight: 600; color: #a7b0c7; pointer-events: none; }
+
+  /* Desktop controls */
+  .controls { display: none; flex-direction: column; gap: 8px; padding: 4px 16px 18px; flex: none; }
+  @media (hover: hover) and (pointer: fine) { .controls { display: flex; } }
+  .controls-row { display: flex; gap: 14px; justify-content: center; }
+  .btn { flex: 1; max-width: 190px; padding: 14px 18px; border-radius: 16px;
+    border: 1px solid transparent; font: inherit; font-size: 15px; font-weight: 700;
+    cursor: pointer; transition: transform .1s, opacity .2s, box-shadow .2s; }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .35; cursor: default; transform: none; }
+  .btn-forgot { background: var(--surface); color: var(--bad); border-color: #ffd9da;
+    box-shadow: 0 2px 8px rgba(229,72,77,.08); }
+  .btn-know { background: var(--good); color: #fff; box-shadow: 0 8px 18px rgba(34,192,126,.28); }
+  .kbd-hint { text-align: center; font-size: 11px; font-weight: 600; color: #a7b0c7; letter-spacing: .02em; }
+
+  /* Modals */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(23,32,58,.45);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 20px; width: 100%; max-width: 440px;
+    max-height: 90vh; overflow-y: auto; padding: 22px;
+    box-shadow: 0 20px 60px rgba(23,32,58,.22); }
+  .modal h2 { margin: 0 0 16px; font-size: 19px; font-weight: 750; }
+  .modal-note { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0 0 16px; }
+  .field { display: block; margin-bottom: 12px; }
+  .field > span { display: block; font-size: 12px; font-weight: 650; color: var(--muted);
+    margin-bottom: 5px; letter-spacing: .02em; }
+  .field input, .field textarea {
+    width: 100%; border: 1px solid var(--line); background: #fafbff; border-radius: 10px;
+    padding: 10px 12px; font: inherit; font-size: 15px; color: inherit; resize: vertical;
+  }
+  .field input:focus, .field textarea:focus { outline: none; border-color: var(--accent); background: #fff; }
+  .input-row { display: flex; gap: 8px; }
+  .input-row input { flex: 1; min-width: 0; }
+  .btn-lookup { flex: none; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: #eef3ff; color: var(--accent); font-weight: 700; font-size: 13px; cursor: pointer; }
+  .btn-lookup:disabled { opacity: .6; cursor: default; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .modal-actions > button { flex: 1; padding: 12px; border-radius: 12px; font: inherit;
+    font-size: 15px; font-weight: 700; cursor: pointer; border: 1px solid transparent; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-secondary { background: #f2f4fa; color: var(--text); border-color: var(--line); }
+  .btn-danger { background: #fff2f2; color: var(--bad); border-color: #ffd9da; }
+  .settings-actions { display: flex; flex-direction: column; gap: 8px; }
+  .settings-actions > button, .file-label { padding: 11px; border-radius: 10px; font: inherit;
+    font-size: 14px; font-weight: 650; cursor: pointer; text-align: center; }
+  .file-label { display: block; }
+  .empty { color: var(--muted); font-size: 15px; text-align: center; padding: 0 20px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-row">
+      <select id="deckSelect" class="deck-select" aria-label="Choose a deck"></select>
+      <button id="addBtn" class="icon-btn" title="Add word" aria-label="Add word">＋</button>
+      <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
+    </div>
+    <div class="progress">
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-meta">
+        <span id="progressText">0 / 0 mastered</span>
+        <span id="deckInfo"></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="card" id="card">
+      <div class="tint tint-good" id="tintGood">✓</div>
+      <div class="tint tint-bad" id="tintBad">✗</div>
+      <div class="card-body">
+        <div class="badge-row">
+          <span class="badge" id="badgeEl" hidden></span>
+          <span class="badge topic" id="topicEl" hidden></span>
+        </div>
+        <div class="pos" id="posEl"></div>
+        <div class="word-row">
+          <h1 class="word" id="wordEl"></h1>
+          <button class="speak" id="speakBtn" aria-label="Play pronunciation">🔊</button>
+        </div>
+        <div class="ipa" id="ipaEl" hidden></div>
+        <div class="answer">
+          <div class="zh" id="zhEl"></div>
+          <div class="def" id="defEl"></div>
+          <div class="ex" id="exEl"></div>
+          <div class="ex-zh" id="exZhEl"></div>
+        </div>
+      </div>
+      <div class="hint" id="hintEl">Tap card to reveal</div>
+    </div>
+  </main>
+
+  <footer class="controls">
+    <div class="controls-row">
+      <button id="forgotBtn" class="btn btn-forgot" disabled>✗ Forgot</button>
+      <button id="knowBtn" class="btn btn-know" disabled>✓ Known</button>
+    </div>
+    <div class="kbd-hint">Space reveal · ← forgot · → known · P pronounce</div>
+  </footer>
+</div>
+
+<!-- Add word modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <h2>Add a word</h2>
+    <label class="field">
+      <span>English word</span>
+      <div class="input-row">
+        <input type="text" id="addWordInput" placeholder="e.g. ubiquitous" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button id="lookupBtn" class="btn-lookup" type="button">Look up</button>
+      </div>
+    </label>
+    <label class="field">
+      <span>Part of speech</span>
+      <input type="text" id="addPos" placeholder="e.g. adjective">
+    </label>
+    <label class="field">
+      <span>Chinese translation (Traditional)</span>
+      <input type="text" id="addZh" placeholder="e.g. 無所不在的">
+    </label>
+    <label class="field">
+      <span>English definition</span>
+      <textarea id="addDef" rows="2" placeholder="e.g. present everywhere"></textarea>
+    </label>
+    <label class="field">
+      <span>Example sentence</span>
+      <textarea id="addEx" rows="2" placeholder="e.g. Smartphones are now ubiquitous."></textarea>
+    </label>
+    <div class="modal-actions">
+      <button id="cancelAdd" class="btn-secondary" type="button">Cancel</button>
+      <button id="saveAdd" class="btn-primary" type="button">Save to My Words</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings modal -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <h2>Settings</h2>
+    <p class="modal-note">Progress is saved in this browser. Export a JSON backup to move it to another device or commit it to your repo.</p>
+    <div class="settings-actions">
+      <button id="exportBtn" class="btn-secondary" type="button">Export progress</button>
+      <label class="btn-secondary file-label" for="importInput">Import progress</label>
+      <input type="file" id="importInput" accept="application/json" hidden>
+      <button id="resetBtn" class="btn-danger" type="button">Reset all progress</button>
+      <button id="clearMyBtn" class="btn-danger" type="button">Clear My Words</button>
+    </div>
+    <div class="modal-actions">
+      <button id="closeSettings" class="btn-primary" type="button">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     CONSTANTS
+     ========================================================= */
+  const STORAGE_PROGRESS = 'vocabCards.progress.v2';
+  const STORAGE_MY_WORDS = 'vocabCards.myWords.v2';
+  const STORAGE_LAST_DECK = 'vocabCards.lastDeck.v2';
+  const MASTERY_STREAK = 3;
+  const ATLAS_AUDIO = 'https://0xlei.tech/words/atlas/audio/';
+
+  /* =========================================================
+     EMBEDDED FALLBACK SAMPLE (C1/C2, used if vocab.json is absent)
+     ========================================================= */
+  const EMBEDDED_SAMPLE = [
+    { w:'abandon', pos:'verb', zh:'放棄', def:'To leave someone or something behind permanently.', ex:'They had to abandon the car in the snow.', exZh:'他們不得不把車丟在雪地裡。', cefr:'C1', topic:'daily', uk:'/əˈbændən/', us:'/əˈbændən/' },
+    { w:'abstract', pos:'adjective', zh:'抽象的', def:'Existing as an idea rather than a physical thing.', ex:'Freedom is an abstract concept.', exZh:'自由是一個抽象的概念。', cefr:'C1', topic:'thinking', uk:'/ˈæbstrækt/', us:'/ˈæbstrækt/' },
+    { w:'accommodate', pos:'verb', zh:'容納；適應', def:'To provide space for or adjust to someone\'s needs.', ex:'The hotel can accommodate up to 200 guests.', exZh:'這家酒店最多可容納200位客人。', cefr:'C1', topic:'society', uk:'/əˈkɒmədeɪt/', us:'/əˈkɑːmədeɪt/' },
+    { w:'accumulate', pos:'verb', zh:'積累', def:'To gather or increase in quantity over time.', ex:'Dust had accumulated on the shelves.', exZh:'架子上積滿了灰塵。', cefr:'C1', topic:'economy', uk:'/əˈkjuːmjəleɪt/', us:'/əˈkjuːmjəleɪt/' },
+    { w:'acknowledge', pos:'verb', zh:'承認', def:'To accept or admit the existence of something.', ex:'She acknowledged that she was wrong.', exZh:'她承認自己錯了。', cefr:'C1', topic:'thinking', uk:'/əkˈnɒlɪdʒ/', us:'/əkˈnɑːlɪdʒ/' },
+    { w:'adequate', pos:'adjective', zh:'足夠的', def:'Enough for a particular purpose.', ex:'The lighting was adequate for reading.', exZh:'光線足夠看書。', cefr:'C1', topic:'daily', uk:'/ˈædɪkwət/', us:'/ˈædɪkwət/' },
+    { w:'advocate', pos:'verb', zh:'倡導', def:'To publicly recommend or support.', ex:'She advocates for better public transport.', exZh:'她倡導改善公共交通。', cefr:'C1', topic:'society', uk:'/ˈædvəkeɪt/', us:'/ˈædvəkeɪt/' },
+    { w:'aesthetic', pos:'adjective', zh:'審美的', def:'Concerned with beauty or the appreciation of beauty.', ex:'The building has aesthetic appeal.', exZh:'這棟建築具有審美吸引力。', cefr:'C1', topic:'arts', uk:'/iːsˈθetɪk/', us:'/esˈθetɪk/' },
+    { w:'ambiguous', pos:'adjective', zh:'模稜兩可的', def:'Open to more than one interpretation.', ex:'His answer was deliberately ambiguous.', exZh:'他的回答刻意模稜兩可。', cefr:'C1', topic:'thinking', uk:'/æmˈbɪɡjuəs/', us:'/æmˈbɪɡjuəs/' },
+    { w:'anticipate', pos:'verb', zh:'預期', def:'To expect or predict something.', ex:'We anticipate a busy season ahead.', exZh:'我們預期接下來會很忙。', cefr:'C1', topic:'thinking', uk:'/ænˈtɪsɪpeɪt/', us:'/ænˈtɪsɪpeɪt/' },
+    { w:'apparent', pos:'adjective', zh:'明顯的', def:'Clearly visible or understood.', ex:'It was apparent that she was upset.', exZh:'很明顯她心煩意亂。', cefr:'C1', topic:'thinking', uk:'/əˈpærənt/', us:'/əˈpærənt/' },
+    { w:'articulate', pos:'verb', zh:'清楚表達', def:'To express ideas clearly in words.', ex:'He struggled to articulate his feelings.', exZh:'他很難把感受表達清楚。', cefr:'C1', topic:'media', uk:'/ɑːˈtɪkjuleɪt/', us:'/ɑːrˈtɪkjuleɪt/' },
+    { w:'assess', pos:'verb', zh:'評估', def:'To evaluate the nature or quality of something.', ex:'Teachers assess students\' progress each term.', exZh:'老師每學期評估學生的進步。', cefr:'C1', topic:'education', uk:'/əˈses/', us:'/əˈses/' },
+    { w:'attribute', pos:'verb', zh:'歸因於', def:'To regard something as being caused by.', ex:'She attributes her success to hard work.', exZh:'她把成功歸因於努力。', cefr:'C1', topic:'thinking', uk:'/əˈtrɪbjuːt/', us:'/əˈtrɪbjuːt/' },
+    { w:'authentic', pos:'adjective', zh:'真實的', def:'Genuine; of undisputed origin.', ex:'This is an authentic Italian recipe.', exZh:'這是正宗的意大利食譜。', cefr:'C1', topic:'arts', uk:'/ɔːˈθentɪk/', us:'/ɔːˈθentɪk/' },
+    { w:'bias', pos:'noun', zh:'偏見', def:'Prejudice in favour of or against something.', ex:'The report showed a clear bias.', exZh:'這份報告有明顯的偏見。', cefr:'C1', topic:'media', uk:'/ˈbaɪəs/', us:'/ˈbaɪəs/' },
+    { w:'coherent', pos:'adjective', zh:'連貫的', def:'Logical and consistent.', ex:'She gave a coherent explanation.', exZh:'她給出了連貫的解釋。', cefr:'C1', topic:'thinking', uk:'/kəʊˈhɪərənt/', us:'/koʊˈhɪrənt/' },
+    { w:'collaborate', pos:'verb', zh:'合作', def:'To work jointly on an activity.', ex:'The two teams collaborated on the project.', exZh:'兩個團隊在該項目上合作。', cefr:'C1', topic:'work', uk:'/kəˈlæbəreɪt/', us:'/kəˈlæbəreɪt/' },
+    { w:'comprehensive', pos:'adjective', zh:'全面的', def:'Including all or nearly all elements.', ex:'The book offers a comprehensive overview.', exZh:'這本書提供了全面的概述。', cefr:'C1', topic:'education', uk:'/ˌkɒmprɪˈhensɪv/', us:'/ˌkɑːmprɪˈhensɪv/' },
+    { w:'consensus', pos:'noun', zh:'共識', def:'General agreement among a group.', ex:'The committee reached a consensus.', exZh:'委員會達成了共識。', cefr:'C1', topic:'society', uk:'/kənˈsensəs/', us:'/kənˈsensəs/' },
+    { w:'aberration', pos:'noun', zh:'反常', def:'A departure from what is normal or expected.', ex:'The cold summer was an aberration.', exZh:'寒冷的夏天是一種反常。', cefr:'C2', topic:'science', uk:'/ˌæbəˈreɪʃn/', us:'/ˌæbəˈreɪʃn/' },
+    { w:'abhor', pos:'verb', zh:'憎惡', def:'To regard with disgust and hatred.', ex:'She abhors any form of cruelty.', exZh:'她憎惡任何形式的殘忍。', cefr:'C2', topic:'emotion', uk:'/əbˈhɔːr/', us:'/əbˈhɔːr/' },
+    { w:'acquiesce', pos:'verb', zh:'默許', def:'To accept something reluctantly without protest.', ex:'He acquiesced to their demands.', exZh:'他默許了他們的要求。', cefr:'C2', topic:'society', uk:'/ˌækwiˈes/', us:'/ˌækwiˈes/' },
+    { w:'alacrity', pos:'noun', zh:'敏捷', def:'Brisk and cheerful readiness.', ex:'She accepted the invitation with alacrity.', exZh:'她欣然接受了邀請。', cefr:'C2', topic:'emotion', uk:'/əˈlækrəti/', us:'/əˈlækrəti/' },
+    { w:'ambivalent', pos:'adjective', zh:'矛盾的', def:'Having mixed feelings about something.', ex:'He felt ambivalent about moving abroad.', exZh:'他對移居國外感到矛盾。', cefr:'C2', topic:'emotion', uk:'/æmˈbɪvələnt/', us:'/æmˈbɪvələnt/' },
+    { w:'anomaly', pos:'noun', zh:'異常', def:'Something that deviates from the standard.', ex:'The data contained a strange anomaly.', exZh:'數據中有一個奇怪的異常。', cefr:'C2', topic:'science', uk:'/əˈnɒməli/', us:'/əˈnɑːməli/' },
+    { w:'apathy', pos:'noun', zh:'冷漠', def:'Lack of interest or concern.', ex:'Voter apathy was blamed for the low turnout.', exZh:'選民冷漠被認為是投票率低的原因。', cefr:'C2', topic:'emotion', uk:'/ˈæpəθi/', us:'/ˈæpəθi/' },
+    { w:'audacious', pos:'adjective', zh:'大膽的', def:'Showing a willingness to take bold risks.', ex:'It was an audacious plan.', exZh:'這是一個大膽的計劃。', cefr:'C2', topic:'emotion', uk:'/ɔːˈdeɪʃəs/', us:'/ɔːˈdeɪʃəs/' },
+    { w:'belligerent', pos:'adjective', zh:'好鬥的', def:'Hostile and aggressive.', ex:'He became belligerent after a few drinks.', exZh:'他喝了幾杯後變得咄咄逼人。', cefr:'C2', topic:'society', uk:'/bəˈlɪdʒərənt/', us:'/bəˈlɪdʒərənt/' },
+    { w:'benevolent', pos:'adjective', zh:'仁慈的', def:'Kind and generous.', ex:'A benevolent smile crossed her face.', exZh:'她臉上浮現出仁慈的微笑。', cefr:'C2', topic:'emotion', uk:'/bəˈnevələnt/', us:'/bəˈnevələnt/' },
+    { w:'candor', pos:'noun', zh:'坦率', def:'The quality of being open and honest.', ex:'She spoke with refreshing candor.', exZh:'她以令人耳目一新的坦率說話。', cefr:'C2', topic:'emotion', uk:'/ˈkændə(r)/', us:'/ˈkændər/' },
+    { w:'capricious', pos:'adjective', zh:'反覆無常的', def:'Given to sudden changes of mood.', ex:'The weather here is capricious.', exZh:'這裡的天氣反覆無常。', cefr:'C2', topic:'emotion', uk:'/kəˈprɪʃəs/', us:'/kəˈprɪʃəs/' },
+    { w:'clandestine', pos:'adjective', zh:'秘密的', def:'Kept secret because it is illicit.', ex:'They held clandestine meetings.', exZh:'他們舉行了秘密會議。', cefr:'C2', topic:'society', uk:'/klænˈdestɪn/', us:'/klænˈdestɪn/' },
+    { w:'cognizant', pos:'adjective', zh:'認識到的', def:'Having knowledge or awareness.', ex:'She was cognizant of the risks.', exZh:'她意識到了風險。', cefr:'C2', topic:'thinking', uk:'/ˈkɒɡnɪzənt/', us:'/ˈkɑːɡnɪzənt/' },
+    { w:'complacent', pos:'adjective', zh:'自滿的', def:'Showing smug self-satisfaction.', ex:'Don\'t become complacent about your progress.', exZh:'不要對自己的進步自滿。', cefr:'C2', topic:'emotion', uk:'/kəmˈpleɪsnt/', us:'/kəmˈpleɪsnt/' },
+    { w:'conundrum', pos:'noun', zh:'難題', def:'A confusing and difficult problem.', ex:'The puzzle was a real conundrum.', exZh:'這個謎題真是個難題。', cefr:'C2', topic:'thinking', uk:'/kəˈnʌndrəm/', us:'/kəˈnʌndrəm/' },
+    { w:'corroborate', pos:'verb', zh:'證實', def:'To confirm or give support to.', ex:'Witnesses corroborated her account.', exZh:'目擊者證實了她的說法。', cefr:'C2', topic:'science', uk:'/kəˈrɒbəreɪt/', us:'/kəˈrɑːbəreɪt/' },
+    { w:'cryptic', pos:'adjective', zh:'隱晦的', def:'Mysterious or obscure in meaning.', ex:'He left a cryptic message.', exZh:'他留下了一條隱晦的訊息。', cefr:'C2', topic:'media', uk:'/ˈkrɪptɪk/', us:'/ˈkrɪptɪk/' },
+    { w:'debilitate', pos:'verb', zh:'使衰弱', def:'To make someone very weak.', ex:'The illness debilitated him for months.', exZh:'這場病使他虛弱了好幾個月。', cefr:'C2', topic:'health', uk:'/dɪˈbɪlɪteɪt/', us:'/dɪˈbɪlɪteɪt/' },
+    { w:'diligent', pos:'adjective', zh:'勤勉的', def:'Showing care and effort in work.', ex:'She is a diligent student.', exZh:'她是一個勤勉的學生。', cefr:'C2', topic:'work', uk:'/ˈdɪlɪdʒənt/', us:'/ˈdɪlɪdʒənt/' }
+  ];
+
+  /* =========================================================
+     STATE
+     ========================================================= */
+  const $ = function (id) { return document.getElementById(id); };
+
+  let ALL_WORDS = [];
+  let MY_WORDS = [];
+  let PROGRESS = {};
+  let DECK_INDEX = {};
+  let currentDeckId = null;
+  let currentDeck = null;
+  let revealed = false;
+  let busy = false;
+  let drag = null;
+
+  const cardEl      = $('card');
+  const wordEl      = $('wordEl');
+  const posEl       = $('posEl');
+  const ipaEl       = $('ipaEl');
+  const badgeEl     = $('badgeEl');
+  const topicEl     = $('topicEl');
+  const zhEl        = $('zhEl');
+  const defEl       = $('defEl');
+  const exEl        = $('exEl');
+  const exZhEl      = $('exZhEl');
+  const hintEl      = $('hintEl');
+  const speakBtn    = $('speakBtn');
+  const deckSelect  = $('deckSelect');
+  const progressFill= $('progressFill');
+  const progressText= $('progressText');
+  const deckInfo    = $('deckInfo');
+  const knowBtn     = $('knowBtn');
+  const forgotBtn   = $('forgotBtn');
+  const tintGood    = $('tintGood');
+  const tintBad     = $('tintBad');
+
+  /* =========================================================
+     STORAGE
+     ========================================================= */
+  function loadStorage() {
+    try { PROGRESS = JSON.parse(localStorage.getItem(STORAGE_PROGRESS) || '{}') || {}; } catch (e) { PROGRESS = {}; }
+    try { MY_WORDS = JSON.parse(localStorage.getItem(STORAGE_MY_WORDS) || '[]') || []; } catch (e) { MY_WORDS = []; }
+  }
+  function saveProgress() {
+    try { localStorage.setItem(STORAGE_PROGRESS, JSON.stringify(PROGRESS)); } catch (e) {}
+  }
+  function saveMyWords() {
+    try { localStorage.setItem(STORAGE_MY_WORDS, JSON.stringify(MY_WORDS)); } catch (e) {}
+  }
+  function getProg(key) {
+    if (!PROGRESS[key]) PROGRESS[key] = { w: 1, s: 0, k: 0, f: 0 };
+    return PROGRESS[key];
+  }
+
+  /* =========================================================
+     DATA LOADING
+     ========================================================= */
+  async function loadVocab() {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(function () { controller.abort(); }, 5000);
+      const res = await fetch('vocab.json', { signal: controller.signal, cache: 'no-cache' });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      ALL_WORDS = Array.isArray(data) ? data : (data.words || []);
+      if (!ALL_WORDS.length) throw new Error('empty vocab.json');
+    } catch (e) {
+      console.warn('Using embedded sample:', e.message);
+      ALL_WORDS = EMBEDDED_SAMPLE.slice();
+    }
+  }
+
+  /* =========================================================
+     DECK INDEX
+     ========================================================= */
+  function normalizePos(pos) {
+    if (!pos) return '';
+    const map = { 'v':'verb','v.':'verb','verb':'verb','n':'noun','n.':'noun','noun':'noun',
+      'adj':'adjective','adj.':'adjective','adjective':'adjective','adv':'adverb','adv.':'adverb',
+      'adverb':'adverb','prep':'preposition','prep.':'preposition','conj':'conjunction',
+      'conj.':'conjunction','pron':'pronoun','pron.':'pronoun','interj':'interjection','interj.':'interjection' };
+    return map[pos.toLowerCase().trim()] || pos;
+  }
+
+  function buildDeckIndex() {
+    DECK_INDEX = {};
+    DECK_INDEX['all'] = { id:'all', name:'All C1 + C2', group:'Level', words: ALL_WORDS };
+    DECK_INDEX['c1']  = { id:'c1',  name:'C1 only',     group:'Level', words: ALL_WORDS.filter(function(w){ return w.cefr === 'C1'; }) };
+    DECK_INDEX['c2']  = { id:'c2',  name:'C2 only',     group:'Level', words: ALL_WORDS.filter(function(w){ return w.cefr === 'C2'; }) };
+
+    const letters = {};
+    ALL_WORDS.forEach(function (w) {
+      const l = w.w.charAt(0).toUpperCase();
+      if (/[A-Z]/.test(l)) letters[l] = true;
+    });
+    Object.keys(letters).sort().forEach(function (l) {
+      DECK_INDEX['letter:' + l] = {
+        id: 'letter:' + l, name: l, group: 'By letter',
+        words: ALL_WORDS.filter(function (w) { return w.w.charAt(0).toUpperCase() === l; })
+      };
+    });
+
+    const topics = {};
+    ALL_WORDS.forEach(function (w) { if (w.topic) topics[w.topic] = true; });
+    Object.keys(topics).sort().forEach(function (t) {
+      DECK_INDEX['topic:' + t] = {
+        id: 'topic:' + t, name: t.charAt(0).toUpperCase() + t.slice(1), group: 'By topic',
+        words: ALL_WORDS.filter(function (w) { return w.topic === t; })
+      };
+    });
+
+    DECK_INDEX['my'] = { id: 'my', name: 'My Words', group: 'Mine', words: MY_WORDS };
+  }
+
+  function buildDeckSelector() {
+    deckSelect.innerHTML = '';
+    const groups = {};
+    Object.keys(DECK_INDEX).forEach(function (id) {
+      const d = DECK_INDEX[id];
+      if (!d.words.length && d.id !== 'my') return;
+      if (!groups[d.group]) {
+        const og = document.createElement('optgroup');
+        og.label = d.group;
+        deckSelect.appendChild(og);
+        groups[d.group] = og;
+      }
+      const opt = document.createElement('option');
+      opt.value = d.id;
+      opt.textContent = d.name + ' (' + d.words.length + ')';
+      groups[d.group].appendChild(opt);
+    });
+  }
+
+  function firstDeckId() {
+    if (MY_WORDS.length) return 'my';
+    return ALL_WORDS.length ? 'all' : 'my';
+  }
+
+  /* =========================================================
+     DECK / QUEUE
+     ========================================================= */
+  function weightedPick(list) {
+    let total = 0;
+    for (let i = 0; i < list.length; i++) total += getProg(list[i].w).w;
+    let r = Math.random() * total;
+    for (let i = 0; i < list.length; i++) {
+      r -= getProg(list[i].w).w;
+      if (r <= 0) return list[i];
+    }
+    return list[list.length - 1];
+  }
+
+  function fillQueue(deck) {
+    let guard = 0;
+    while (deck.queue.length < 3 && guard++ < 20) {
+      const inQueue = {};
+      for (let i = 0; i < deck.queue.length; i++) inQueue[deck.queue[i]] = true;
+      const curKey = deck.current ? deck.current.w : null;
+      let pool = deck.words.filter(function (w) { return w.w !== curKey && !inQueue[w.w]; });
+      if (!pool.length) pool = deck.words.filter(function (w) { return w.w !== curKey; });
+      if (!pool.length) pool = deck.words;
+      if (!pool.length) return;
+      deck.queue.push(weightedPick(pool).w);
+    }
+  }
+
+  function switchDeck(id) {
+    if (!DECK_INDEX[id]) id = firstDeckId();
+    currentDeckId = id;
+    try { localStorage.setItem(STORAGE_LAST_DECK, id); } catch (e) {}
+    const base = DECK_INDEX[id];
+    currentDeck = { id: base.id, name: base.name, words: base.words, queue: [], current: null };
+    deckSelect.value = id;
+    advance();
+  }
+
+  function advance() {
+    if (!currentDeck) return;
+    if (!currentDeck.words.length) { render(); return; }
+    fillQueue(currentDeck);
+    const key = currentDeck.queue.shift();
+    currentDeck.current = currentDeck.words.filter(function (w) { return w.w === key; })[0] || currentDeck.words[0];
+    render();
+  }
+
+  /* =========================================================
+     RENDER
+     ========================================================= */
+  function render() {
+    if (!currentDeck || !currentDeck.current) {
+      wordEl.textContent = 'No words in this deck';
+      posEl.hidden = true; ipaEl.hidden = true; badgeEl.hidden = true; topicEl.hidden = true;
+      zhEl.textContent = ''; defEl.textContent = ''; exEl.hidden = true; exZhEl.hidden = true;
+      hintEl.textContent = currentDeck && currentDeck.id === 'my' ? 'Tap ＋ to add a word' : '';
+      setRevealed(false);
+      updateProgress();
+      return;
+    }
+    const w = currentDeck.current;
+    wordEl.textContent = w.w;
+    posEl.textContent = normalizePos(w.pos);
+    posEl.hidden = !w.pos;
+
+    const ipa = w.uk || w.us || '';
+    ipaEl.textContent = ipa;
+    ipaEl.hidden = !ipa;
+
+    if (w.cefr) {
+      badgeEl.textContent = w.cefr;
+      badgeEl.className = 'badge' + (w.cefr === 'C2' ? ' c2' : '');
+      badgeEl.hidden = false;
+    } else { badgeEl.hidden = true; }
+
+    if (w.topic) { topicEl.textContent = w.topic; topicEl.hidden = false; }
+    else { topicEl.hidden = true; }
+
+    zhEl.textContent = w.zh || '';
+    defEl.textContent = w.def || '';
+    exEl.textContent = w.ex || '';
+    exEl.hidden = !w.ex;
+    exZhEl.textContent = w.exZh || '';
+    exZhEl.hidden = !w.exZh;
+
+    cardEl.style.transition = 'none';
+    cardEl.style.transform = '';
+    cardEl.style.opacity = '';
+    setTint(0);
+    setRevealed(false);
+    updateProgress();
+  }
+
+  function setRevealed(v) {
+    revealed = v;
+    cardEl.classList.toggle('revealed', v);
+    hintEl.textContent = v ? '→ Known   ·   ← Forgot' : 'Tap card to reveal';
+    knowBtn.disabled = !v;
+    forgotBtn.disabled = !v;
+  }
+
+  function updateProgress() {
+    if (!currentDeck) return;
+    const total = currentDeck.words.length;
+    let mastered = 0;
+    for (let i = 0; i < total; i++) {
+      if (getProg(currentDeck.words[i].w).s >= MASTERY_STREAK) mastered++;
+    }
+    progressFill.style.width = total ? (mastered / total) * 100 + '%' : '0%';
+    progressText.textContent = mastered + ' / ' + total + ' mastered';
+    deckInfo.textContent = currentDeck.name;
+  }
+
+  function setTint(dx) {
+    const amt = Math.min(0.9, Math.abs(dx) / 150);
+    tintGood.style.opacity = dx > 0 ? amt : 0;
+    tintBad.style.opacity = dx < 0 ? amt : 0;
+  }
+
+  /* =========================================================
+     ANSWER
+     ========================================================= */
+  function answer(known) {
+    if (busy || !revealed || !currentDeck || !currentDeck.current) return;
+    const w = currentDeck.current;
+    const p = getProg(w.w);
+
+    if (known) {
+      p.k++; p.s++;
+      p.w = Math.max(0.08, p.w * 0.6);
+    } else {
+      p.f++; p.s = 0;
+      p.w = Math.min(3, Math.max(1, p.w * 1.7));
+      const pos = Math.min(currentDeck.queue.length, 2 + Math.floor(Math.random() * 2));
+      currentDeck.queue.splice(pos, 0, w.w);
+    }
+
+    saveProgress();
+    updateProgress();
+    busy = true;
+    flyOut(known ? 1 : -1, function () {
+      busy = false;
+      advance();
+    });
+  }
+
+  function flyOut(dir, done) {
+    cardEl.style.transition = 'transform .28s ease-out, opacity .28s ease-out';
+    cardEl.style.transform = 'translateX(' + (dir * 140) + '%) rotate(' + (dir * 16) + 'deg)';
+    cardEl.style.opacity = '0';
+    setTimeout(function () {
+      cardEl.style.transition = 'none';
+      cardEl.style.transform = '';
+      cardEl.style.opacity = '';
+      done();
+    }, 280);
+  }
+
+  function resetCardPos() {
+    cardEl.style.transition = 'transform .3s cubic-bezier(.22,1.2,.36,1)';
+    cardEl.style.transform = '';
+    setTint(0);
+    setTimeout(function () { cardEl.style.transition = ''; }, 310);
+  }
+
+  /* =========================================================
+     AUDIO: Word Atlas MP3 → TTS fallback
+     ========================================================= */
+  let audioToken = 0;
+
+  function audioSlug(word) {
+    return word.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  }
+
+  function playWord(word) {
+    if (!word) return;
+    const token = ++audioToken;
+    const slug = audioSlug(word);
+    if (!slug) { speakTTS(word); return; }
+    const candidates = [
+      ATLAS_AUDIO + 'uk/' + slug + '.mp3',
+      ATLAS_AUDIO + 'us/' + slug + '.mp3'
+    ];
+    tryNext(0, token, word, candidates);
+  }
+
+  function tryNext(i, token, word, candidates) {
+    if (token !== audioToken) return;
+    if (i >= candidates.length) { speakTTS(word); return; }
+    let settled = false;
+    const audio = new Audio(candidates[i]);
+    function onFail() {
+      if (settled) return;
+      settled = true;
+      tryNext(i + 1, token, word, candidates);
+    }
+    audio.addEventListener('error', onFail, { once: true });
+    audio.play().then(function () { settled = true; }).catch(onFail);
+  }
+
+  let ttsVoices = [];
+  function loadVoices() { ttsVoices = window.speechSynthesis ? window.speechSynthesis.getVoices() : []; }
+  if ('speechSynthesis' in window) {
+    loadVoices();
+    window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
+  }
+
+  function speakTTS(text) {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US';
+      u.rate = 0.9;
+      u.pitch = 1;
+      const best = ttsVoices.filter(function (v) { return v.lang === 'en-US' && /Google|Samantha|Natural|Premium|Enhanced/i.test(v.name); })[0]
+                || ttsVoices.filter(function (v) { return v.lang === 'en-US'; })[0]
+                || ttsVoices.filter(function (v) { return v.lang && v.lang.indexOf('en') === 0; })[0];
+      if (best) u.voice = best;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  /* =========================================================
+     POINTER / SWIPE
+     ========================================================= */
+  cardEl.addEventListener('pointerdown', function (e) {
+    if (busy) return;
+    if (e.target.closest && e.target.closest('.speak')) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false };
+    cardEl.style.transition = 'none';
+    try { cardEl.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+
+  cardEl.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    drag.dx = dx; drag.dy = dy;
+    if (!drag.moved && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) drag.moved = true;
+    if (!drag.moved || !revealed) return;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      if (e.cancelable) e.preventDefault();
+      cardEl.style.transform = 'translate(' + dx + 'px,' + (dy * 0.1) + 'px) rotate(' + (dx * 0.05) + 'deg)';
+      setTint(dx);
+    }
+  });
+
+  cardEl.addEventListener('pointerup', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.moved) {
+      if (!revealed) setRevealed(true);
+      return;
+    }
+    if (!revealed) { resetCardPos(); return; }
+    if (d.dx > 90) answer(true);
+    else if (d.dx < -90) answer(false);
+    else resetCardPos();
+  });
+
+  cardEl.addEventListener('pointercancel', function () {
+    drag = null;
+    resetCardPos();
+  });
+
+  /* =========================================================
+     ADD WORD MODAL
+     ========================================================= */
+  function openAddModal() {
+    $('addWordInput').value = '';
+    $('addWordInput').dataset.phonetic = '';
+    $('addPos').value = '';
+    $('addZh').value = '';
+    $('addDef').value = '';
+    $('addEx').value = '';
+    $('addModal').classList.add('open');
+    setTimeout(function () { $('addWordInput').focus(); }, 50);
+  }
+  function closeAddModal() { $('addModal').classList.remove('open'); }
+
+  async function lookupWord() {
+    const word = $('addWordInput').value.trim();
+    if (!word) return;
+    const btn = $('lookupBtn');
+    btn.disabled = true;
+    btn.textContent = 'Looking up…';
+    try {
+      const res = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word));
+      if (!res.ok) throw new Error('Not found');
+      const data = await res.json();
+      if (!Array.isArray(data) || !data.length) throw new Error('No results');
+      const entry = data[0];
+      const phonetic = entry.phonetic
+        || (entry.phonetics && (entry.phonetics.filter(function (p) { return p.text; })[0] || {}).text)
+        || '';
+      const meaning = (entry.meanings && entry.meanings[0]) || {};
+      const def = (meaning.definitions && meaning.definitions[0]) || {};
+      $('addPos').value = meaning.partOfSpeech || '';
+      $('addDef').value = def.definition || '';
+      $('addEx').value = def.example || '';
+      $('addWordInput').dataset.phonetic = phonetic;
+      $('addZh').focus();
+    } catch (e) {
+      alert('Could not look up "' + word + '". Please fill in the fields manually.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Look up';
+    }
+  }
+
+  function saveNewWord() {
+    const w = $('addWordInput').value.trim();
+    const pos = $('addPos').value.trim();
+    const zh = $('addZh').value.trim();
+    const def = $('addDef').value.trim();
+    const ex = $('addEx').value.trim();
+    const ipa = $('addWordInput').dataset.phonetic || '';
+    if (!w || !zh) {
+      alert('Please fill in at least the word and Chinese translation.');
+      return;
+    }
+    const lower = w.toLowerCase();
+    const exists = MY_WORDS.some(function (x) { return x.w.toLowerCase() === lower; })
+                || ALL_WORDS.some(function (x) { return x.w.toLowerCase() === lower; });
+    if (exists && !confirm('"' + w + '" already exists. Add anyway?')) return;
+    MY_WORDS.push({
+      w: w, pos: pos, zh: zh, def: def, ex: ex, exZh: '',
+      cefr: 'custom', topic: 'custom', uk: ipa, us: ipa, custom: true
+    });
+    saveMyWords();
+    buildDeckIndex();
+    buildDeckSelector();
+    closeAddModal();
+    switchDeck('my');
+  }
+
+  /* =========================================================
+     SETTINGS
+     ========================================================= */
+  function exportProgress() {
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      progress: PROGRESS,
+      myWords: MY_WORDS
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'vocab-progress-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function importProgress(file) {
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        const data = JSON.parse(reader.result);
+        if (!data.progress && !data.myWords) throw new Error('Invalid file');
+        if (!confirm('This will replace your current progress and My Words. Continue?')) return;
+        PROGRESS = data.progress || {};
+        MY_WORDS = data.myWords || [];
+        saveProgress();
+        saveMyWords();
+        buildDeckIndex();
+        buildDeckSelector();
+        switchDeck(DECK_INDEX[currentDeckId] ? currentDeckId : firstDeckId());
+      } catch (e) {
+        alert('Invalid file: ' + e.message);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function resetAll() {
+    if (!confirm('Reset all learning progress? This does not delete My Words.')) return;
+    PROGRESS = {};
+    saveProgress();
+    switchDeck(currentDeckId);
+  }
+
+  function clearMyWords() {
+    if (!MY_WORDS.length) return;
+    if (!confirm('Delete all words in My Words? This cannot be undone.')) return;
+    MY_WORDS = [];
+    saveMyWords();
+    buildDeckIndex();
+    buildDeckSelector();
+    if (currentDeckId === 'my') switchDeck(firstDeckId());
+  }
+
+  /* =========================================================
+     KEYBOARD
+     ========================================================= */
+  window.addEventListener('keydown', function (e) {
+    if (e.repeat) return;
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if ($('addModal').classList.contains('open') || $('settingsModal').classList.contains('open')) return;
+    if (e.code === 'Space') { e.preventDefault(); if (!busy && !revealed) setRevealed(true); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); answer(true); return; }
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); answer(false); return; }
+    if (e.key === 'p' || e.key === 'P') { if (currentDeck && currentDeck.current) playWord(currentDeck.current.w); }
+  });
+
+  /* =========================================================
+     EVENT BINDINGS
+     ========================================================= */
+  speakBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (currentDeck && currentDeck.current) playWord(currentDeck.current.w);
+  });
+  knowBtn.addEventListener('click', function () { answer(true); });
+  forgotBtn.addEventListener('click', function () { answer(false); });
+  deckSelect.addEventListener('change', function () { switchDeck(deckSelect.value); });
+  $('addBtn').addEventListener('click', openAddModal);
+  $('settingsBtn').addEventListener('click', function () { $('settingsModal').classList.add('open'); });
+  $('cancelAdd').addEventListener('click', closeAddModal);
+  $('saveAdd').addEventListener('click', saveNewWord);
+  $('lookupBtn').addEventListener('click', lookupWord);
+  $('closeSettings').addEventListener('click', function () { $('settingsModal').classList.remove('open'); });
+  $('exportBtn').addEventListener('click', exportProgress);
+  $('importInput').addEventListener('change', function (e) {
+    if (e.target.files && e.target.files[0]) importProgress(e.target.files[0]);
+    e.target.value = '';
+  });
+  $('resetBtn').addEventListener('click', resetAll);
+  $('clearMyBtn').addEventListener('click', clearMyWords);
+
+  $('addModal').addEventListener('click', function (e) { if (e.target.id === 'addModal') closeAddModal(); });
+  $('settingsModal').addEventListener('click', function (e) { if (e.target.id === 'settingsModal') $('settingsModal').classList.remove('open'); });
+
+  /* =========================================================
+     INIT
+     ========================================================= */
+  async function init() {
+    loadStorage();
+    await loadVocab();
+    buildDeckIndex();
+    buildDeckSelector();
+    let last = null;
+    try { last = localStorage.getItem(STORAGE_LAST_DECK); } catch (e) {}
+    switchDeck(DECK_INDEX[last] ? last : firstDeckId());
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
